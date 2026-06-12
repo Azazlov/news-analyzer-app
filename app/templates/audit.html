@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="audit-page">
+    <h1>Audit Log</h1>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>User</th>
+                <th>Action</th>
+                <th>Object</th>
+                <th>Object ID</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.id }}</td>
+                <td>{{ log.user_login or 'N/A' }}</td>
+                <td>{{ log.action }}</td>
+                <td>{{ log.object_type or 'N/A' }}</td>
+                <td>{{ log.object_id or 'N/A' }}</td>
+                <td>{{ log.timestamp }}</td>
+            </tr>
+            {% endfor %}
+            {% if not logs %}
+            <tr><td colspan="6">No audit logs</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

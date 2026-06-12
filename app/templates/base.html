@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake News Detection System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('main.index') }}" class="nav-brand">Fake News Detector</a>
+            {% if current_user.is_authenticated %}
+            <div class="nav-links">
+                <a href="{{ url_for('main.index') }}">Dashboard</a>
+                <a href="{{ url_for('main.news_list') }}">News</a>
+                <a href="{{ url_for('main.predict_page') }}">Predict</a>
+                <a href="{{ url_for('main.analytics') }}">Analytics</a>
+                <a href="{{ url_for('main.reports_page') }}">Reports</a>
+                <a href="{{ url_for('main.audit_page') }}">Audit</a>
+                {% if current_user.role in ('admin', 'moderator') %}
+                <a href="{{ url_for('main.import_csv') }}">Import</a>
+                {% endif %}
+                {% if current_user.role == 'admin' %}
+                <a href="{{ url_for('main.train_page') }}">Train</a>
+                <a href="{{ url_for('main.users_page') }}">Users</a>
+                {% endif %}
+                <span class="user-info">{{ current_user.login }} ({{ current_user.role }})</span>
+                <a href="{{ url_for('auth.logout') }}">Logout</a>
+            </div>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main class="container">
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for message in messages %}
+            <div class="flash-message">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

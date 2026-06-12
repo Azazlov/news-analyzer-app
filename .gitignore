@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Dataset
+data/*.csv
+!data/.gitkeep
+
+# Model artifacts
+*.pkl
+*.joblib
+
+# Reports output
+reports/*.csv
+reports/*.html
+!reports/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Flask
+instance/
+*.db

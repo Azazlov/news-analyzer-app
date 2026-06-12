@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="verify-page">
+    <h1>Verify News #{{ news.id }}</h1>
+
+    <div class="integrity-check">
+        <h3>Integrity Check</h3>
+        {% if is_valid %}
+        <p class="integrity-valid">Data integrity: VALID</p>
+        {% else %}
+        <p class="integrity-invalid">Data integrity: COMPROMISED</p>
+        {% endif %}
+        <p><strong>Stored hash:</strong> {{ news.hash_value[:32] }}...</p>
+        <p><strong>Current hash:</strong> {{ current_hash[:32] }}...</p>
+    </div>
+
+    <div class="news-detail">
+        <h3>{{ news.title }}</h3>
+        <p>{{ news.text }}</p>
+        <p><strong>Source:</strong> {{ news.source or 'N/A' }}</p>
+        <p><strong>Real Label:</strong> <span class="badge {{ news.real_label }}">{{ news.real_label or 'N/A' }}</span></p>
+        <p><strong>Predicted:</strong> <span class="badge {{ news.predicted_label }}">{{ news.predicted_label or 'N/A' }}</span></p>
+        <p><strong>Confidence:</strong> {{ '%.2f'|format(news.confidence) if news.confidence else 'N/A' }}</p>
+    </div>
+
+    {% if current_user.role in ('admin', 'moderator') %}
+    <div class="verdict-form">
+        <h3>Update Verdict</h3>
+        <form method="POST" action="{{ url_for('main.update_verdict', news_id=news.id) }}">
+            <select name="verdict">
+                <option value="fake" {% if news.predicted_label == 'fake' %}selected{% endif %}>Fake</option>
+                <option value="real" {% if news.predicted_label == 'real' %}selected{% endif %}>Real</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Update Verdict</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

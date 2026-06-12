@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="users-page">
+    <h1>User Management</h1>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Login</th>
+                <th>Role</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+            <tr>
+                <td>{{ user.id }}</td>
+                <td>{{ user.login }}</td>
+                <td><span class="badge {{ user.role }}">{{ user.role }}</span></td>
+                <td>
+                    <form method="POST" action="{{ url_for('main.update_role', user_id=user.id) }}">
+                        <select name="role">
+                            <option value="viewer" {% if user.role == 'viewer' %}selected{% endif %}>Viewer</option>
+                            <option value="moderator" {% if user.role == 'moderator' %}selected{% endif %}>Moderator</option>
+                            <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm">Update</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

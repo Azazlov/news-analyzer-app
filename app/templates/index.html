@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard">
+    <h1>Dashboard</h1>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Total News</h3>
+            <p class="stat-value">{{ total_news }}</p>
+        </div>
+        <div class="stat-card fake">
+            <h3>Fake News</h3>
+            <p class="stat-value">{{ total_fake }}</p>
+        </div>
+        <div class="stat-card real">
+            <h3>Real News</h3>
+            <p class="stat-value">{{ total_real }}</p>
+        </div>
+        <div class="stat-card predicted">
+            <h3>Predicted</h3>
+            <p class="stat-value">{{ predicted }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

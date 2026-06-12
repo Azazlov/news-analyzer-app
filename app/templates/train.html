@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="train-page">
+    <h1>Train Model</h1>
+    <form method="POST" class="train-form">
+        <div class="form-group">
+            <label for="vectorizer">Vectorizer</label>
+            <select name="vectorizer" id="vectorizer">
+                <option value="tfidf">TF-IDF</option>
+                <option value="count">Count Vectorizer</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="model">Model</label>
+            <select name="model" id="model">
+                <option value="nb">Naive Bayes</option>
+                <option value="lr">Logistic Regression</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Train</button>
+    </form>
+
+    {% if result %}
+    <div class="train-results">
+        <h2>Training Results</h2>
+        <p>Model: {{ result.model }} | Vectorizer: {{ result.vectorizer }} | Samples: {{ result.samples }}</p>
+
+        <h3>Metrics</h3>
+        <table class="data-table">
+            <tr><td>Accuracy</td><td>{{ '%.4f'|format(result.metrics.accuracy) }}</td></tr>
+            <tr><td>Precision</td><td>{{ '%.4f'|format(result.metrics.precision) }}</td></tr>
+            <tr><td>Recall</td><td>{{ '%.4f'|format(result.metrics.recall) }}</td></tr>
+            <tr><td>F1-Score</td><td>{{ '%.4f'|format(result.metrics.f1_score) }}</td></tr>
+        </table>
+
+        <h3>Cross-Validation (5-fold)</h3>
+        <p>Mean Accuracy: {{ '%.4f'|format(result.cv.mean_accuracy) }} (+/- {{ '%.4f'|format(result.cv.std_accuracy) }})</p>
+
+        <h3>Error Analysis</h3>
+        <p>Fake predicted as Real: {{ result.error_analysis.fake_as_real_count }}</p>
+        <p>Real predicted as Fake: {{ result.error_analysis.real_as_fake_count }}</p>
+
+        {% if result.cm_plot %}
+        <img src="{{ url_for('static', filename='plots/' + result.cm_plot) }}" alt="Confusion Matrix" class="cm-plot">
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

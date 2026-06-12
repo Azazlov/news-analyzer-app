@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="analytics-page">
+    <h1>Analytics</h1>
+    <a href="{{ url_for('main.export_plots') }}" class="btn btn-primary">Generate Plots</a>
+
+    {% if plots %}
+    <div class="plots-grid">
+        {% for name, path in plots.items() %}
+        {% if path %}
+        <div class="plot-card">
+            <h3>{{ name|replace('_', ' ')|title }}</h3>
+            <img src="{{ url_for('static', filename='plots/' + path) }}" alt="{{ name }}">
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <p>Click "Generate Plots" to create visualizations from the news data.</p>
+    {% endif %}
+</div>
+{% endblock %}

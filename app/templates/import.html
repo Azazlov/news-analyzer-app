@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="import-page">
+    <h1>Import CSV</h1>
+    <p>Upload a CSV file with columns: <code>title</code>, <code>text</code>, <code>source</code>, <code>label</code></p>
+    <form method="POST" enctype="multipart/form-data" class="import-form">
+        <div class="form-group">
+            <label for="file">CSV File</label>
+            <input type="file" id="file" name="file" accept=".csv" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Import</button>
+    </form>
+    {% if imported %}
+    <p class="success">Successfully imported {{ imported }} news items.</p>
+    {% endif %}
+</div>
+{% endblock %}
