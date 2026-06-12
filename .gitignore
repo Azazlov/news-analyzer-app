@@ -31,7 +31,13 @@ data/*.csv
 # Reports output
 reports/*.csv
 reports/*.html
+reports/*.png
 !reports/.gitkeep
+app/static/reports/*.csv
+app/static/reports/*.html
+!app/static/reports/.gitkeep
+app/static/plots/*.png
+!app/plots/.gitkeep
 
 # OS
 .DS_Store
