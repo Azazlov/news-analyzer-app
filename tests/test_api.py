@@ -47,7 +47,7 @@ def test_login_success(client):
 
 def test_news_page_authenticated(client):
     login(client)
-    resp = client.get('/news')
+    resp = client.get('/')
     assert resp.status_code == 200
 
 

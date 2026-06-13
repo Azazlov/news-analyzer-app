@@ -1,17 +1,68 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="import-page">
-    <h1>Import CSV</h1>
-    <p>Upload a CSV file with columns: <code>title</code>, <code>text</code>, <code>source</code>, <code>label</code></p>
-    <form method="POST" enctype="multipart/form-data" class="import-form">
-        <div class="form-group">
-            <label for="file">CSV File</label>
-            <input type="file" id="file" name="file" accept=".csv" required>
+    <h1>Import & Training</h1>
+
+    <div class="import-section">
+        <h2>Import CSV</h2>
+        <p>Upload a CSV file with columns: <code>title</code>, <code>text</code>, <code>source</code>, <code>label</code></p>
+        <form method="POST" enctype="multipart/form-data" class="import-form">
+            <div class="form-group">
+                <label for="file">CSV File</label>
+                <input type="file" id="file" name="file" accept=".csv" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Import</button>
+        </form>
+        {% if imported %}
+        <p class="success">Successfully imported {{ imported }} news items.</p>
+        {% endif %}
+    </div>
+
+    <div class="train-section">
+        <h2>Train Model</h2>
+        <form method="POST" class="train-form">
+            <div class="form-group">
+                <label for="vectorizer">Vectorizer</label>
+                <select name="vectorizer" id="vectorizer">
+                    <option value="tfidf">TF-IDF</option>
+                    <option value="count">Count Vectorizer</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="model">Model</label>
+                <select name="model" id="model">
+                    <option value="nb">Naive Bayes</option>
+                    <option value="lr">Logistic Regression</option>
+                </select>
+            </div>
+            <button type="submit" name="train" value="1" class="btn btn-primary">Train</button>
+        </form>
+
+        {% if result %}
+        <div class="train-results">
+            <h3>Training Results</h3>
+            <p>Model: {{ result.model }} | Vectorizer: {{ result.vectorizer }} | Samples: {{ result.samples }}</p>
+
+            <h4>Metrics</h4>
+            <table class="data-table">
+                <tr><td>Accuracy</td><td>{{ '%.4f'|format(result.metrics.accuracy) }}</td></tr>
+                <tr><td>Precision</td><td>{{ '%.4f'|format(result.metrics.precision) }}</td></tr>
+                <tr><td>Recall</td><td>{{ '%.4f'|format(result.metrics.recall) }}</td></tr>
+                <tr><td>F1-Score</td><td>{{ '%.4f'|format(result.metrics.f1_score) }}</td></tr>
+            </table>
+
+            <h4>Cross-Validation (5-fold)</h4>
+            <p>Mean Accuracy: {{ '%.4f'|format(result.cv.mean_accuracy) }} (+/- {{ '%.4f'|format(result.cv.std_accuracy) }})</p>
+
+            <h4>Error Analysis</h4>
+            <p>Fake predicted as Real: {{ result.error_analysis.fake_as_real_count }}</p>
+            <p>Real predicted as Fake: {{ result.error_analysis.real_as_fake_count }}</p>
+
+            {% if result.cm_plot %}
+            <img src="{{ url_for('static', filename='plots/' + result.cm_plot) }}" alt="Confusion Matrix" class="cm-plot">
+            {% endif %}
         </div>
-        <button type="submit" class="btn btn-primary">Import</button>
-    </form>
-    {% if imported %}
-    <p class="success">Successfully imported {{ imported }} news items.</p>
-    {% endif %}
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

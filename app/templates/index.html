@@ -20,5 +20,58 @@
             <p class="stat-value">{{ predicted }}</p>
         </div>
     </div>
+
+    <h2>News Publications</h2>
+    <form method="GET" class="search-form">
+        <input type="text" name="search" placeholder="Search news..." value="{{ search or '' }}">
+        <select name="status">
+            <option value="">All</option>
+            <option value="fake" {% if status == 'fake' %}selected{% endif %}>Fake</option>
+            <option value="real" {% if status == 'real' %}selected{% endif %}>Real</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Source</th>
+                <th>Real Label</th>
+                <th>Predicted</th>
+                <th>Confidence</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in news %}
+            <tr>
+                <td>{{ item.id }}</td>
+                <td>{{ item.title[:80] }}{% if item.title|length > 80 %}...{% endif %}</td>
+                <td>{{ item.source or 'N/A' }}</td>
+                <td><span class="badge {{ item.real_label }}">{{ item.real_label or 'N/A' }}</span></td>
+                <td><span class="badge {{ item.predicted_label }}">{{ item.predicted_label or 'N/A' }}</span></td>
+                <td>{{ '%.2f'|format(item.confidence) if item.confidence else 'N/A' }}</td>
+                <td>
+                    <a href="{{ url_for('main.verify_news', news_id=item.id) }}" class="btn btn-sm">Verify</a>
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not news %}
+            <tr><td colspan="7">No news found</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('main.index', page=page-1, status=status, search=search) }}" class="btn btn-sm">Previous</a>
+        {% endif %}
+        <span>Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a href="{{ url_for('main.index', page=page+1, status=status, search=search) }}" class="btn btn-sm">Next</a>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

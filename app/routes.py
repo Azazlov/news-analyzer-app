@@ -52,15 +52,7 @@ def index():
     total_fake = conn.execute("SELECT COUNT(*) FROM news WHERE real_label = 'fake'").fetchone()[0]
     total_real = conn.execute("SELECT COUNT(*) FROM news WHERE real_label = 'real'").fetchone()[0]
     predicted = conn.execute("SELECT COUNT(*) FROM news WHERE predicted_label IS NOT NULL").fetchone()[0]
-    conn.close()
-    return render_template('index.html', total_news=total_news, total_fake=total_fake,
-                           total_real=total_real, predicted=predicted)
 
-
-@main_bp.route('/news')
-@login_required
-def news_list():
-    conn = get_db()
     status = request.args.get('status')
     search = request.args.get('search')
     page = int(request.args.get('page', 1))
@@ -95,8 +87,16 @@ def news_list():
 
     total_pages = max(1, (total + per_page - 1) // per_page)
 
-    return render_template('news.html', news=rows, page=page,
-                           total_pages=total_pages, status=status, search=search)
+    return render_template('index.html', total_news=total_news, total_fake=total_fake,
+                           total_real=total_real, predicted=predicted,
+                           news=rows, page=page, total_pages=total_pages,
+                           status=status, search=search)
+
+
+@main_bp.route('/news')
+@login_required
+def news_list():
+    return redirect(url_for('main.index'))
 
 
 @main_bp.route('/predict', methods=['GET', 'POST'])
@@ -145,7 +145,8 @@ def predict_page():
 @main_bp.route('/analytics')
 @login_required
 def analytics():
-    return render_template('analytics.html')
+    reports = generate_all_reports()
+    return render_template('analytics.html', reports=reports)
 
 
 @main_bp.route('/users')
@@ -155,21 +156,6 @@ def users_page():
         return redirect(url_for('main.index'))
     conn = get_db()
     users = conn.execute("SELECT id, login, role FROM users").fetchall()
-    conn.close()
-    return render_template('users.html', users=users)
-
-
-@main_bp.route('/reports')
-@login_required
-def reports_page():
-    reports = generate_all_reports()
-    return render_template('reports.html', reports=reports)
-
-
-@main_bp.route('/audit')
-@login_required
-def audit_page():
-    conn = get_db()
     logs = conn.execute("""
         SELECT a.*, u.login as user_login
         FROM audit_log a
@@ -177,7 +163,7 @@ def audit_page():
         ORDER BY a.timestamp DESC LIMIT 200
     """).fetchall()
     conn.close()
-    return render_template('audit.html', logs=logs)
+    return render_template('users.html', users=users, logs=logs)
 
 
 @main_bp.route('/import', methods=['GET', 'POST'])
@@ -188,146 +174,138 @@ def import_csv():
 
     imported = 0
     errors = []
-
-    if request.method == 'POST':
-        file = request.files.get('file')
-        if not file or not file.filename.endswith('.csv'):
-            flash('Please upload a CSV file')
-            return render_template('import.html')
-
-        stream = TextIOWrapper(file.stream, encoding='utf-8')
-        reader = csv.DictReader(stream)
-
-        required = {'title', 'text'}
-        if not required.issubset(reader.fieldnames or []):
-            flash('CSV must contain at least "title" and "text" columns')
-            return render_template('import.html')
-
-        conn = get_db()
-        for row in reader:
-            try:
-                text = row.get('text', '').strip()
-                if not text:
-                    continue
-                hash_val = generate_hash(text)
-
-                existing = conn.execute(
-                    "SELECT id FROM news WHERE hash_value = ?", (hash_val,)
-                ).fetchone()
-                if existing:
-                    continue
-
-                conn.execute(
-                    """INSERT INTO news (title, text, source, publish_date, real_label, hash_value)
-                       VALUES (?, ?, ?, ?, ?, ?)""",
-                    (
-                        row.get('title', '').strip(),
-                        text,
-                        row.get('source', '').strip(),
-                        row.get('publish_date', None),
-                        row.get('label', '').strip().lower(),
-                        hash_val
-                    )
-                )
-                imported += 1
-            except Exception as e:
-                errors.append(str(e))
-
-        conn.commit()
-        log_audit('import_csv', 'news', imported)
-        conn.close()
-        flash(f'Imported {imported} news items')
-        if errors:
-            flash(f'Errors: {len(errors)}')
-
-    return render_template('import.html', imported=imported)
-
-
-@main_bp.route('/train', methods=['GET', 'POST'])
-@login_required
-def train_page():
-    if not require_role('admin'):
-        return redirect(url_for('main.index'))
-
     result = None
+
     if request.method == 'POST':
-        vec_type = request.form.get('vectorizer', 'tfidf')
-        model_type = request.form.get('model', 'nb')
+        if 'file' in request.files and request.files['file'].filename:
+            file = request.files.get('file')
+            if not file.filename.endswith('.csv'):
+                flash('Please upload a CSV file')
+                return render_template('import.html')
 
-        conn = get_db()
-        rows = conn.execute(
-            "SELECT id, text, real_label FROM news WHERE real_label IS NOT NULL"
-        ).fetchall()
-        conn.close()
+            stream = TextIOWrapper(file.stream, encoding='utf-8')
+            reader = csv.DictReader(stream)
 
-        if len(rows) < 100:
-            flash(f'Not enough labeled data: {len(rows)} samples (need min 100)')
-            return render_template('train.html')
+            required = {'title', 'text'}
+            if not required.issubset(reader.fieldnames or []):
+                flash('CSV must contain at least "title" and "text" columns')
+                return render_template('import.html')
 
-        df = pd.DataFrame(rows, columns=['id', 'text', 'real_label'])
-        df['cleaned'] = df['text'].apply(clean_text)
+            conn = get_db()
+            for row in reader:
+                try:
+                    text = row.get('text', '').strip()
+                    if not text:
+                        continue
+                    hash_val = generate_hash(text)
 
-        train_df, test_df = train_test_split(
-            df, test_size=0.2, random_state=42, stratify=df['real_label']
-        )
+                    existing = conn.execute(
+                        "SELECT id FROM news WHERE hash_value = ?", (hash_val,)
+                    ).fetchone()
+                    if existing:
+                        continue
 
-        if vec_type == 'tfidf':
-            vectorizer = get_tfidf_vectorizer()
-        else:
-            vectorizer = get_count_vectorizer()
+                    conn.execute(
+                        """INSERT INTO news (title, text, source, publish_date, real_label, hash_value)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (
+                            row.get('title', '').strip(),
+                            text,
+                            row.get('source', '').strip(),
+                            row.get('publish_date', None),
+                            row.get('label', '').strip().lower(),
+                            hash_val
+                        )
+                    )
+                    imported += 1
+                except Exception as e:
+                    errors.append(str(e))
 
-        X_train = vectorizer.fit_transform(train_df['cleaned'])
-        X_test = vectorizer.transform(test_df['cleaned'])
-        y_train = train_df['real_label'].values
-        y_test = test_df['real_label'].values
+            conn.commit()
+            log_audit('import_csv', 'news', imported)
+            conn.close()
+            flash(f'Imported {imported} news items')
+            if errors:
+                flash(f'Errors: {len(errors)}')
 
-        if model_type == 'nb':
-            model = train_naive_bayes(X_train, y_train)
-            model_name = 'nb'
-        else:
-            model = train_logistic_regression(X_train, y_train)
-            model_name = 'lr'
+        elif 'train' in request.form:
+            vec_type = request.form.get('vectorizer', 'tfidf')
+            model_type = request.form.get('model', 'nb')
 
-        metrics = evaluate_model(model, X_test, y_test)
-        cv_results = cross_validate(model, X_train, y_train)
+            conn = get_db()
+            rows = conn.execute(
+                "SELECT id, text, real_label FROM news WHERE real_label IS NOT NULL"
+            ).fetchall()
+            conn.close()
 
-        X_all = vectorizer.fit_transform(df['cleaned'])
-        final_model = train_naive_bayes(X_all, df['real_label'].values) if model_type == 'nb' else train_logistic_regression(X_all, df['real_label'].values)
-        save_model(final_model, model_name)
-        save_vectorizer(vectorizer, vec_type)
+            if len(rows) < 100:
+                flash(f'Not enough labeled data: {len(rows)} samples (need min 100)')
+                return render_template('import.html')
 
-        proba = final_model.predict_proba(X_all)
-        df['predicted_label'] = final_model.predict(X_all)
-        df['confidence'] = [max(p) for p in proba]
+            df = pd.DataFrame(rows, columns=['id', 'text', 'real_label'])
+            df['cleaned'] = df['text'].apply(clean_text)
 
-        conn = get_db()
-        for _, row in df.iterrows():
-            conn.execute(
-                "UPDATE news SET predicted_label = ?, confidence = ? WHERE id = ?",
-                (row['predicted_label'], row['confidence'], row['id'])
+            train_df, test_df = train_test_split(
+                df, test_size=0.2, random_state=42, stratify=df['real_label']
             )
-        conn.commit()
-        conn.close()
 
-        error_analysis = analyze_errors(df)
+            if vec_type == 'tfidf':
+                vectorizer = get_tfidf_vectorizer()
+            else:
+                vectorizer = get_count_vectorizer()
 
-        labels = sorted(set(y_test))
-        cm_path = plot_confusion_matrix(metrics['confusion_matrix'], labels)
+            X_train = vectorizer.fit_transform(train_df['cleaned'])
+            X_test = vectorizer.transform(test_df['cleaned'])
+            y_train = train_df['real_label'].values
+            y_test = test_df['real_label'].values
 
-        result = {
-            'model': model_name,
-            'vectorizer': vec_type,
-            'samples': len(df),
-            'metrics': metrics,
-            'cv': cv_results,
-            'error_analysis': error_analysis,
-            'cm_plot': cm_path,
-        }
+            if model_type == 'nb':
+                model = train_naive_bayes(X_train, y_train)
+                model_name = 'nb'
+            else:
+                model = train_logistic_regression(X_train, y_train)
+                model_name = 'lr'
 
-        log_audit('train_model', 'model', 0)
-        flash('Model trained successfully')
+            metrics = evaluate_model(model, X_test, y_test)
+            cv_results = cross_validate(model, X_train, y_train)
 
-    return render_template('train.html', result=result)
+            X_all = vectorizer.fit_transform(df['cleaned'])
+            final_model = train_naive_bayes(X_all, df['real_label'].values) if model_type == 'nb' else train_logistic_regression(X_all, df['real_label'].values)
+            save_model(final_model, model_name)
+            save_vectorizer(vectorizer, vec_type)
+
+            proba = final_model.predict_proba(X_all)
+            df['predicted_label'] = final_model.predict(X_all)
+            df['confidence'] = [max(p) for p in proba]
+
+            conn = get_db()
+            for _, row in df.iterrows():
+                conn.execute(
+                    "UPDATE news SET predicted_label = ?, confidence = ? WHERE id = ?",
+                    (row['predicted_label'], row['confidence'], row['id'])
+                )
+            conn.commit()
+            conn.close()
+
+            error_analysis = analyze_errors(df)
+
+            labels = sorted(set(y_test))
+            cm_path = plot_confusion_matrix(metrics['confusion_matrix'], labels)
+
+            result = {
+                'model': model_name,
+                'vectorizer': vec_type,
+                'samples': len(df),
+                'metrics': metrics,
+                'cv': cv_results,
+                'error_analysis': error_analysis,
+                'cm_plot': cm_path,
+            }
+
+            log_audit('train_model', 'model', 0)
+            flash('Model trained successfully')
+
+    return render_template('import.html', imported=imported, result=result)
 
 
 @main_bp.route('/verify/<int:news_id>')
@@ -396,6 +374,24 @@ def update_role(user_id):
     return redirect(url_for('main.users_page'))
 
 
+@main_bp.route('/reports')
+@login_required
+def reports_page():
+    return redirect(url_for('main.analytics'))
+
+
+@main_bp.route('/audit')
+@login_required
+def audit_page():
+    return redirect(url_for('main.users_page'))
+
+
+@main_bp.route('/train', methods=['GET', 'POST'])
+@login_required
+def train_page():
+    return redirect(url_for('main.import_csv'))
+
+
 @main_bp.route('/export')
 @login_required
 def export_plots():
@@ -412,7 +408,8 @@ def export_plots():
     df = pd.DataFrame(rows, columns=['text', 'real_label', 'predicted_label', 'source'])
     df['cleaned'] = df['text'].apply(clean_text)
     plots = generate_all_plots(df)
-    return render_template('analytics.html', plots=plots)
+    reports = generate_all_reports()
+    return render_template('analytics.html', plots=plots, reports=reports)
 
 
 # --- API ---
